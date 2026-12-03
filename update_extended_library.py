@@ -120,7 +120,7 @@ output_data = {
     "papers": detailed_records
 }
 
-with open("docs/data.json", "w") as f:
+with open("docs/data_extended.json", "w") as f:
     json.dump(output_data, f, indent=2)
 
-print(f"Export completed successfully to docs/data.json!")
+print(f"Export completed successfully to docs/data_extended.json!")
