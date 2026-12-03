@@ -1,4 +1,4 @@
-name: Weekly ADS Library Update
+name: Weekly Library Update
 
 on:
   schedule:
