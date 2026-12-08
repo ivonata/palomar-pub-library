@@ -25,4 +25,4 @@ jobs:
         env:
           ADS_DEV_KEY: ${{ secrets.ADS_DEV_KEY }}
         run: |
-          python seed_library.py
+          python seed_extended_library.py
