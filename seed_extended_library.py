@@ -39,38 +39,78 @@ if get_lib_resp.status_code == 200:
         print(" Library was already empty.")
 
 # --- 2. Build Airtight Search Query ---
-# --- 1. The Latest Airtight Query (With Expanded Hale/Facility Title & Abstract Catchers) ---
-ztf_clause = 'abs:("Zwicky Transient Facility" OR "ZTF") OR ack:("1440341" OR "2034437" OR "0965661" OR "1545949")'
-iptf_clause = 'abs:("Intermediate Palomar Transient Factory" OR "iPTF") OR ack:("1313484")'
-ptf_clause = 'abs:("Palomar Transient Factory") OR ack:("0838126") OR (abs:PTF AND (abs:transient OR abs:supernova OR abs:optical OR abs:survey))'
+ztf_clause = (
+    'abs:("Zwicky Transient Facility" OR "ZTF") '
+    'OR ack:("1440341" OR "2034437" OR "0965661" OR "1545949")'
+)
+iptf_clause = (
+    'abs:("Intermediate Palomar Transient Factory" OR "iPTF") '
+    'OR ack:("1313484")'
+)
+ptf_clause = (
+    'abs:("Palomar Transient Factory") '
+    'OR ack:("0838126") '
+    'OR (abs:PTF AND (abs:transient OR abs:supernova OR abs:optical OR abs:survey))'
+)
 
-# Expanded Hale/Facility clause catching title/abstract observatory mentions + grants + official facility tags
-hale_clause = (
-    'abs:("Hale Telescope" OR "Palomar Observatory" OR "Palomar 200-inch" OR "P200") '
+# Shared Palomar / Hale / 200-inch full-text context gate
+palomar_fulltext_context = (
+    'full:("Palomar" OR "Hale Telescope" OR "Caltech Optical Observatories" '
+    'OR "Caltech Optical Observatory" OR "P200" OR "200-inch" OR "200 inch")'
+)
+
+# Separate Palomar Gattini-IR / PGIR clause
+gattini_clause = (
+    'abs:("Palomar Gattini-IR" OR "PGIR") OR full:("Palomar Gattini-IR" OR "PGIR")'
+)
+
+# Separate WINTER clause (gated by Palomar full-text context to avoid seasonal mentions)
+winter_clause = f'(full:"WINTER" AND {palomar_fulltext_context})'
+
+# Tightened Hale/Facility clause: explicit Palomar/Hale terms + gated "200-inch"/"200 inch"/"P200"
+hale_explicit = (
+    'abs:("Hale Telescope" OR "Palomar Observatory" OR "Palomar 200-inch" OR "Palomar 200 inch") '
     'OR title:("Palomar" OR "Hale") '
-    'OR ack:("Hale Telescope" OR "Palomar Observatory" OR "Caltech Optical Observatories" OR "P200") '
+    'OR ack:("Hale Telescope" OR "Palomar Observatory" OR "Caltech Optical Observatories" OR "Caltech Optical Observatory" OR "P200") '
     'OR facility:"Palomar"'
 )
-
-# Restricted Instrument Clause: Requires instrument mention AND body context
-base_instruments = (
-    'abs:("Next Generation Palomar Spectrograph" OR "NGPS" OR "DBSP" OR "TripleSpec" '
-    'OR "WIRC" OR "CHIMERA" OR "PARVI" OR "CWI" OR "ROBO-AO" OR "SED Machine" OR "SEDM")'
+hale_aperture_gated = (
+    '(abs:("200-inch" OR "200 inch" OR "P200") AND '
+    'full:("Palomar" OR "Hale Telescope" OR "Caltech Optical Observatories" OR "Caltech Optical Observatory"))'
 )
-body_context_gate = '(body:Palomar OR body:telescope OR body:observatory OR body:spectrograph)'
-restricted_instrument_clause = f"(({base_instruments}) AND {body_context_gate})"
+hale_clause = f'(({hale_explicit}) OR ({hale_aperture_gated}))'
+
+# All P200 instrument variants in abstract, gated by Palomar/P200/Hale full-text context
+p200_abs_instruments = (
+    'abs:("Next Generation Palomar Spectrograph" OR "NGPS" '
+    'OR "DBSP" OR "Double Spectrograph" OR "DoubleSpec" OR "Double-Spec" '
+    'OR "double beam spectrograph" OR "double-beam spectrograph" '
+    'OR "TripleSpec" OR "Triple Spec" OR "T-Spec" OR "TSpec" '
+    'OR "CHIMERA" '
+    'OR "Wide-field Infrared Camera" OR "Wide Field Infrared Camera" OR "WIRC" '
+    'OR "Palomar Radial Velocity Instrument" OR "PARVI" '
+    'OR "PCWI" OR "Palomar Cosmic Web Imager" OR "Cosmic Web Imager" '
+    'OR "Palomar High Angular Resolution Observer" OR "PALM3000" OR "PHARO" '
+    'OR "Wafer-scale Imager" OR "Wafer-Scale camera" OR "Wafer Scale camera" OR "WaSP camera" '
+    'OR "ROBO-AO" OR "SED Machine" OR "SEDM")'
+)
+
+restricted_instrument_clause = f'(({p200_abs_instruments}) AND {palomar_fulltext_context})'
 
 # Robust Exclusions
 exclusions = (
     'NOT abs:("pedotransfer" OR "soil water" OR "flash flood" OR "hill torrents" OR "hydrology" OR "pedology" '
-    'OR "load frequency control" OR "power system" OR "microgrid" OR "electric vehicle" OR "lignosulfonate" OR "catalyst") '
+    'OR "load frequency control" OR "power system" OR "microgrid" OR "electric vehicle" OR "lignosulfonate" OR "catalyst" '
+    'OR "Keck Cosmic Web Imager" OR "KCWI") '
     'NOT bibstem:("GCN" OR "ATel" OR "IAUC")'
 )
 
 # Final Combined Query
 full_query = (
-    f"(({ztf_clause}) OR ({iptf_clause}) OR ({ptf_clause}) OR ({restricted_instrument_clause}) OR ({hale_clause})) "
-    f"AND database:astronomy AND property:refereed {exclusions}"
+    f'(({ztf_clause}) OR ({iptf_clause}) OR ({ptf_clause}) '
+    f'OR ({gattini_clause}) OR ({winter_clause}) '
+    f'OR ({restricted_instrument_clause}) OR ({hale_clause})) '
+    f'AND database:astronomy AND property:refereed {exclusions}'
 )
 
 print("Fetching latest matching refereed astronomy papers from NASA ADS...")
